@@ -366,7 +366,7 @@ onUnmounted(() => {
         <!-- Guest Info Row -->
         <section class="info-grid" aria-label="Essential stay details">
           <!-- 01 Arrival -->
-          <article class="info-card">
+          <article class="info-card info-card--terracotta">
             <div class="info-card__header">
               <div class="info-card__category">
                 <span class="info-card__icon-badge info-card__icon-badge--terracotta">
@@ -386,7 +386,7 @@ onUnmounted(() => {
           </article>
 
           <!-- 02 Wifi -->
-          <article class="info-card">
+          <article class="info-card info-card--blue">
             <div class="info-card__header">
               <div class="info-card__category">
                 <span class="info-card__icon-badge info-card__icon-badge--blue">
@@ -426,7 +426,7 @@ onUnmounted(() => {
           </article>
 
           <!-- 03 Breakfast -->
-          <article class="info-card">
+          <article class="info-card info-card--rose">
             <div class="info-card__header">
               <div class="info-card__category">
                 <span class="info-card__icon-badge info-card__icon-badge--rose">
@@ -1000,6 +1000,43 @@ onUnmounted(() => {
   background-color: var(--color-neutral-0);
   border: 1px solid var(--color-neutral-200);
   box-shadow: var(--shadow-card);
+  transition: transform var(--transition-base), box-shadow var(--transition-base),
+    border-color var(--transition-base);
+}
+
+@media (hover: hover) {
+  .info-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px hsla(33, 22%, 20%, 0.11), 0 4px 12px hsla(33, 22%, 20%, 0.06);
+  }
+
+  .info-card--terracotta:hover {
+    border-color: hsla(15, 74%, 41%, 0.35);
+  }
+
+  .info-card--blue:hover {
+    border-color: hsla(230, 49%, 56%, 0.35);
+  }
+
+  .info-card--rose:hover {
+    border-color: hsla(340, 48%, 52%, 0.35);
+  }
+
+  .info-card:hover .info-card__icon-badge {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-card,
+  .info-card__icon-badge {
+    transition: none;
+  }
+
+  .info-card:hover,
+  .info-card:hover .info-card__icon-badge {
+    transform: none;
+  }
 }
 
 .info-card__header {
@@ -1022,6 +1059,7 @@ onUnmounted(() => {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
+  transition: transform var(--transition-base);
 }
 
 .info-card__icon-badge--terracotta {
