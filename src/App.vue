@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { buildStayIcs, downloadIcs } from './utils/stayCalendar.js'
 
 import logoImg from '../assets/images/logo.svg'
@@ -48,8 +48,20 @@ const wifiPassword = 'soleil-2026'
 
 const activeNav = ref('your-stay')
 const isMobileMenuOpen = ref(false)
-const isCopied = ref(false)
+const copyStatus = ref('idle') // 'idle' | 'copied' | 'failed'
 let copyTimeoutId = null
+
+const copyLabel = computed(() => {
+  if (copyStatus.value === 'copied') return 'COPIED'
+  if (copyStatus.value === 'failed') return 'FAILED'
+  return 'COPY'
+})
+
+const copyAnnouncement = computed(() => {
+  if (copyStatus.value === 'copied') return 'Wi-Fi password copied to clipboard.'
+  if (copyStatus.value === 'failed') return 'Could not copy the Wi-Fi password. Please copy it manually.'
+  return ''
+})
 
 function selectNav(id) {
   activeNav.value = id
@@ -70,30 +82,52 @@ function handleKeydown(event) {
   }
 }
 
-async function copyWifiPassword() {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(wifiPassword)
-    } else {
-      const textarea = document.createElement('textarea')
-      textarea.value = wifiPassword
-      textarea.setAttribute('readonly', '')
-      textarea.style.position = 'absolute'
-      textarea.style.left = '-9999px'
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-    }
+// Fallback for browsers/contexts without the async Clipboard API.
+// execCommand returns a boolean; it does not throw when the copy is blocked.
+function copyWithExecCommand(text) {
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'absolute'
+  textarea.style.left = '-9999px'
+  document.body.appendChild(textarea)
+  textarea.select()
 
-    isCopied.value = true
-    if (copyTimeoutId) clearTimeout(copyTimeoutId)
-    copyTimeoutId = setTimeout(() => {
-      isCopied.value = false
-    }, 2000)
+  let succeeded = false
+  try {
+    succeeded = document.execCommand('copy')
   } catch {
-    isCopied.value = false
+    succeeded = false
+  } finally {
+    document.body.removeChild(textarea)
   }
+
+  return succeeded
+}
+
+async function copyWifiPassword() {
+  let succeeded = false
+
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(wifiPassword)
+      succeeded = true
+    } catch {
+      succeeded = false
+    }
+  }
+
+  if (!succeeded) {
+    succeeded = copyWithExecCommand(wifiPassword)
+  }
+
+  // Only report success when the copy was actually confirmed
+  copyStatus.value = succeeded ? 'copied' : 'failed'
+
+  if (copyTimeoutId) clearTimeout(copyTimeoutId)
+  copyTimeoutId = setTimeout(() => {
+    copyStatus.value = 'idle'
+  }, 2000)
 }
 
 function printReceipt() {
@@ -412,16 +446,19 @@ onUnmounted(() => {
                   <button
                     type="button"
                     class="copy-btn"
-                    :class="{ 'copy-btn--copied': isCopied }"
+                    :class="{
+                      'copy-btn--copied': copyStatus === 'copied',
+                      'copy-btn--failed': copyStatus === 'failed',
+                    }"
                     @click="copyWifiPassword"
                   >
-                    {{ isCopied ? 'COPIED' : 'COPY' }}
+                    {{ copyLabel }}
                   </button>
                 </div>
               </div>
             </div>
             <span class="sr-only" aria-live="polite">
-              {{ isCopied ? 'Wi-Fi password copied to clipboard.' : '' }}
+              {{ copyAnnouncement }}
             </span>
           </article>
 
@@ -1181,6 +1218,12 @@ onUnmounted(() => {
 .copy-btn:hover {
   background-color: var(--color-neutral-900);
   border-color: var(--color-neutral-900);
+  color: var(--color-neutral-0);
+}
+
+.copy-btn--failed {
+  background-color: var(--color-terracotta-600);
+  border-color: var(--color-terracotta-600);
   color: var(--color-neutral-0);
 }
 
