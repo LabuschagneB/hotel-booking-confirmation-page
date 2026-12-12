@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { buildStayIcs, downloadIcs } from './utils/stayCalendar.js'
 
 import logoImg from '../assets/images/logo.svg'
 import iconBed from '../assets/images/icon-bed.svg'
@@ -29,6 +30,18 @@ const receiptItems = [
   { label: 'Breakfast × 2 guests', amount: '€ 96.00' },
   { label: 'Tourist tax', amount: '€ 14.40' },
 ]
+
+// Stay details (single source of truth for the receipt and calendar file)
+const stay = {
+  room: 'La Garrigue',
+  checkIn: { date: '2026-04-25', time: '15:00' },
+  checkOut: { date: '2026-04-29', time: '11:00' },
+}
+
+const bookingRef = {
+  number: 'MS-2026',
+  code: '0421-AH',
+}
 
 const wifiNetwork = 'Le Soleil · Guest'
 const wifiPassword = 'soleil-2026'
@@ -88,31 +101,16 @@ function printReceipt() {
 }
 
 function addToCalendar() {
-  const icsContent = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Maison Soleil//Booking Confirmation//EN',
-    'BEGIN:VEVENT',
-    'UID:MS-2026-0421-AH@maisonsoleil.example',
-    'DTSTAMP:20260401T120000Z',
-    'DTSTART:20260425T150000',
-    'DTEND:20260429T110000',
-    'SUMMARY:Stay at Maison Soleil — Room La Garrigue',
-    'DESCRIPTION:Booking № MS-2026 0421-AH. Check-in from 15:00. Ring the brass bell by the blue door.',
-    'LOCATION:Maison Soleil, 12 Rue des Oliviers, Cassis, France',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n')
+  const icsContent = buildStayIcs({
+    uid: `${bookingRef.number}-${bookingRef.code}@maisonsoleil.example`,
+    summary: `Stay at Maison Soleil — Room ${stay.room}`,
+    description: `Booking № ${bookingRef.number} ${bookingRef.code}. Check-in from ${stay.checkIn.time}. Ring the brass bell by the blue door.`,
+    location: `Maison Soleil, 12 Rue des Oliviers, Cassis, France`,
+    checkIn: stay.checkIn,
+    checkOut: stay.checkOut,
+  })
 
-  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'maison-soleil-stay.ics'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  downloadIcs(icsContent, 'maison-soleil-stay.ics')
 }
 
 onMounted(() => {
